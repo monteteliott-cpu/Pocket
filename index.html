@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pocket">
+<title>Pocket</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <!-- Enregistrer -->
+  <section id="view-record" class="view active">
+    <div class="bar">
+      <div class="brand"><img src="icon-192.png" alt="">Pocket</div>
+      <button class="round" id="btn-settings" aria-label="Réglages" data-i="gear"></button>
+    </div>
+    <div id="recents-wrap" hidden>
+      <div class="label">Récents</div>
+      <div class="recents" id="recents"></div>
+    </div>
+    <div class="stage">
+      <button class="pill tpl-btn" id="btn-tpl"><span id="tpl-name">Auto</span><span data-i="chevDown"></span></button>
+      <div class="timer" id="timer">00:00</div>
+      <div class="rec-sub" id="rec-sub">Touchez pour enregistrer</div>
+      <canvas id="wave" width="1200" height="128" aria-hidden="true"></canvas>
+      <input id="rec-title" class="title-in" placeholder="Ajouter un titre" maxlength="120" autocomplete="off">
+      <button id="btn-rec" class="rec-btn" aria-label="Enregistrer"><i></i></button>
+      <div class="controls" id="controls" hidden>
+        <button class="ctl" id="btn-pause"><span class="round" data-i="pause" id="pause-ico"></span><span id="pause-lbl">Pause</span></button>
+        <button class="ctl" id="btn-mark"><span class="round" data-i="flag"></span><span>Moment <b id="mark-count"></b></span></button>
+        <button class="ctl" id="btn-pocket"><span class="round" data-i="moon"></span><span>Poche</span></button>
+      </div>
+      <p class="note" id="queue-status"></p>
+    </div>
+  </section>
+
+  <!-- Bibliothèque -->
+  <section id="view-library" class="view">
+    <div class="bar"><span></span><label class="round" aria-label="Importer un fichier audio"><span data-i="upload"></span><input id="import-file" type="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.ogg,.webm" hidden></label></div>
+    <h1 class="large-title">Bibliothèque</h1>
+    <label class="search"><span data-i="search" class="s"></span><input id="search" type="search" placeholder="Rechercher"></label>
+    <div id="lib-list"></div>
+  </section>
+
+  <!-- Détail -->
+  <section id="view-detail" class="view">
+    <div class="bar">
+      <button class="round" id="btn-back" aria-label="Retour" data-i="chevL"></button>
+      <div style="display:flex;gap:8px">
+        <button class="round" id="btn-share" aria-label="Partager" data-i="share"></button>
+        <button class="round" id="btn-more" aria-label="Plus" data-i="more"></button>
+      </div>
+    </div>
+    <h1 class="d-title" id="d-title"></h1>
+    <div class="d-meta" id="d-meta"></div>
+    <div class="player" id="player" hidden>
+      <button class="play" id="btn-play" aria-label="Lecture"></button>
+      <div class="track">
+        <div class="scrub" id="scrub"><div class="rail"><div class="fill" id="fill"></div></div></div>
+        <div class="times"><span id="t-cur">0:00</span><span id="t-dur">0:00</span></div>
+      </div>
+      <button class="speed" id="btn-speed">1×</button>
+    </div>
+    <audio id="audio" preload="metadata"></audio>
+    <div id="d-status"></div>
+    <div class="seg-ctl"><div class="seg" id="d-tabs">
+      <button data-tab="summary" class="on">Résumé</button>
+      <button data-tab="transcript">Texte</button>
+      <button data-tab="mindmap">Carte</button>
+      <button data-tab="ask">Demander</button>
+    </div></div>
+    <div id="tab-summary" class="tab on"></div>
+    <div id="tab-transcript" class="tab">
+      <label class="search" style="margin-top:14px"><span data-i="search" class="s"></span><input id="tr-search" type="search" placeholder="Chercher dans le texte"></label>
+      <div id="tr-list"></div>
+    </div>
+    <div id="tab-mindmap" class="tab"></div>
+    <div id="tab-ask" class="tab">
+      <div class="chat" id="qa-list"></div>
+      <div class="suggest" id="qa-suggest"></div>
+      <form class="composer" id="qa-form"><input id="qa-input" placeholder="Poser une question" autocomplete="off"><button class="send" aria-label="Envoyer" data-i="arrowUp"></button></form>
+    </div>
+  </section>
+
+  <!-- Demander à toute la bibliothèque -->
+  <section id="view-ask" class="view">
+    <div class="bar"><span></span></div>
+    <h1 class="large-title">Demander</h1>
+    <p class="muted" style="margin-top:-4px">Claude répond à partir de tous tes enregistrements.</p>
+    <div class="chat" id="lib-qa"></div>
+    <div class="suggest" id="lib-suggest"></div>
+    <form class="composer" id="lib-qa-form"><input id="lib-qa-input" placeholder="Qu'est-ce que je dois faire cette semaine ?" autocomplete="off"><button class="send" aria-label="Envoyer" data-i="arrowUp"></button></form>
+  </section>
+</main>
+
+<nav class="dock" aria-label="Navigation">
+  <button data-view="record" class="on" aria-label="Enregistrer" data-i="mic"></button>
+  <button data-view="library" aria-label="Bibliothèque" data-i="list"></button>
+  <button data-view="ask" aria-label="Demander" data-i="sparkle"></button>
+</nav>
+
+<div id="pocket-mode" class="pocket" hidden>
+  <span class="live"></span>
+  <div id="pocket-timer">00:00</div>
+  <button class="pocket-mark" id="pocket-mark" aria-label="Marquer un moment" data-i="flag"></button>
+  <p>Touchez le cercle pour marquer un moment · double-touchez ailleurs pour revenir</p>
+</div>
+
+<div id="sheet-root"></div>
+<div id="toast" class="toast" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
