@@ -1,5 +1,6 @@
 /* Pocket — app 100 % iPhone (PWA). Enregistre, transcrit (Groq) et résume (Claude) depuis le téléphone. */
 import * as E from "./engine.js";
+import { Orb } from "./orb.js";
 
 const SEG_MS = 20 * 60 * 1000;     // un fichier autonome toutes les 20 min (< 25 Mo pour Groq)
 const SAVE_EVERY_MS = 10 * 1000;   // sauvegarde locale du morceau en cours
@@ -301,7 +302,12 @@ const UI = {
     const sub = { recording: `<span class="live"></span>${esc(tplById(currentTpl).label)}`, paused: "En pause",
       interrupted: "Coupé par iOS — ce qui précède est sauvegardé", stopping: "Finalisation…" }[s];
     $("#rec-sub").innerHTML = sub || "Touchez pour enregistrer";
-    if (!on) { $("#timer").textContent = "00:00"; wave.length = 0; drawWave(); }
+    if (!on) $("#timer").textContent = "00:00";
+    // l'orbe suit l'état : écoute, pause, flash puis repli à l'arrêt
+    const os = { recording: "recording", paused: "paused", interrupted: "paused", stopping: "stopping" }[s] || "idle";
+    clearTimeout(UI._orbT);
+    if (os === "idle" && orb.state === "stopping") UI._orbT = setTimeout(() => orb.setState("idle"), 900);
+    else orb.setState(os);
   },
   loop() {
     cancelAnimationFrame(Rec.raf);
@@ -322,26 +328,14 @@ const UI = {
   exitPocket() { $("#pocket-mode").hidden = true; },
 };
 
-const wave = []; let lastPush = 0;
+const orb = new Orb($("#orb"));
 function drawWave() {
-  const c = $("#wave"), ctx = c.getContext("2d"), W = c.width, H = c.height, n = 72, bw = W / n;
-  const now = performance.now();
-  if (now - lastPush > 70) {
-    lastPush = now;
-    let v = 0;
-    if (Rec.analyser && Rec.state === "recording") {
-      const d = new Uint8Array(Rec.analyser.fftSize); Rec.analyser.getByteTimeDomainData(d);
-      let sum = 0; for (const x of d) sum += (x - 128) ** 2; v = Math.min(1, Math.sqrt(sum / d.length) / 38);
-    }
-    if (Rec.state !== "idle") { wave.push(v); if (wave.length > n) wave.shift(); }
+  let v = 0;
+  if (Rec.analyser && Rec.state === "recording") {
+    const d = new Uint8Array(Rec.analyser.fftSize); Rec.analyser.getByteTimeDomainData(d);
+    let sum = 0; for (const x of d) sum += (x - 128) ** 2; v = Math.min(1, Math.sqrt(sum / d.length) / 30);
   }
-  ctx.clearRect(0, 0, W, H);
-  for (let i = 0; i < n; i++) {
-    const v = wave[i - (n - wave.length)] ?? 0, h = Math.max(4, v * H * .95);
-    ctx.fillStyle = Rec.state === "recording" ? "rgba(245,245,247,.92)" : "rgba(235,235,245,.18)";
-    const x = i * bw + bw * .3, w = bw * .4;
-    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, (H - h) / 2, w, h, w / 2) : ctx.rect(x, (H - h) / 2, w, h); ctx.fill();
-  }
+  orb.setLevel(v);
 }
 
 $("#btn-rec").onclick = () => Rec.state === "idle" ? Rec.start() : Rec.stop();
