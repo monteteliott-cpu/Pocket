@@ -41,6 +41,7 @@ const P = {
   brain: '<path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 3 3 3 3 0 0 0 3-3V7a3 3 0 0 0-3-3z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-3 3 3 3 0 0 1-3-3"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',
   refresh: '<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/>',
+  people: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.2a4.6 4.6 0 0 1 5 4.8"/>',
   layout: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M9 9v11"/>',
   alert: '<path d="M12 8v5M12 16.5v.01"/><circle cx="12" cy="12" r="9"/>',
   notes: '<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h4"/>',
@@ -628,6 +629,7 @@ $("#btn-more").onclick = () => {
       <button class="opt" data-a="tpl">${icon("layout")}<div><b>Changer de modèle</b><small>Actuel : ${esc(tplById(D.summary?.modele || D.meta.template).label)}</small></div></button>
       <button class="opt" data-a="regen">${icon("refresh")}<div><b>Réécrire le compte rendu</b><small>Avec les noms d'intervenants à jour</small></div></button>
       <button class="opt" data-a="copy">${icon("copy")}<div><b>Copier le compte rendu</b></div></button>
+      <button class="opt" data-a="voices">${icon("people")}<div><b>Séparer les voix</b><small>Claude retrouve qui parle, puis réécrit le compte rendu</small></div></button>
       <button class="opt" data-a="notes">${icon("notes")}<div><b>Envoyer dans Notes</b><small>Partager → Notes : compte rendu et transcription</small></div></button>
       <button class="opt danger" data-a="del">${icon("trash")}<div><b>Supprimer</b></div></button>
     </div>`);
@@ -637,6 +639,7 @@ $("#btn-more").onclick = () => {
     if (a === "tpl") return pickTemplate(D.summary?.modele || D.meta.template, "Changer de modèle", async t => {
       await E.regenerate(id, t); toast("Claude réécrit le compte rendu"); openDetail(id, true); });
     Sheet.close(true);
+    if (a === "voices") { await E.resplitVoices(id); toast("Claude sépare les voix"); openDetail(id, true); }
     if (a === "regen") { await E.regenerate(id, D.summary?.modele || D.meta.template); toast("Claude réécrit le compte rendu"); openDetail(id, true); }
     if (a === "copy") { const s = D.summary; if (!s) return toast("Pas encore de compte rendu");
       const acts = (s.actions || []).map(x => `- [ ] ${x.quoi}${x.qui ? ` (${x.qui})` : ""}`).join("\n");
@@ -676,7 +679,7 @@ $$(".dock button").forEach(b => b.onclick = () => go(b.dataset.view));
 
 function openSettings(first) {
   const S = E.Settings, lang = S.language;
-  const sheet = Sheet.open(`<div class="sheet-head"><img src="icon-192.png" alt=""><div><b>${first ? "Bienvenue dans Pocket" : "Réglages"}</b><small>Tout reste sur ton iPhone · version 3</small></div><button class="x" data-close data-i="x"></button></div>
+  const sheet = Sheet.open(`<div class="sheet-head"><img src="icon-192.png" alt=""><div><b>${first ? "Bienvenue dans Pocket" : "Réglages"}</b><small>Tout reste sur ton iPhone · version 4</small></div><button class="x" data-close data-i="x"></button></div>
     ${first ? `<p class="note" style="text-align:left;margin-top:14px">Pocket a besoin de deux clés : Groq pour transcrire (gratuit) et Claude pour les comptes rendus (payé à l'usage). Elles restent sur ce téléphone.</p>` : ""}
     <div class="label">Clé Groq · transcription</div>
     <label class="search"><span data-i="key" class="s"></span><input id="k-groq" type="password" placeholder="gsk_…" autocomplete="off" value="${esc(S.groqKey)}"></label>
