@@ -62,6 +62,13 @@ function waveAvatar(id, status, cls = "") {
   return `<span class="ava ${cls}"><svg viewBox="0 0 24 24" fill="#f5f5f7">${bars}</svg>${badge}</span>`;
 }
 
+function showBug(where, e) {
+  const msg = `${where} : ${e?.name || ""} ${e?.message || e}`.trim();
+  console.error(msg, e); toast(msg, 9000);
+}
+window.addEventListener("error", e => showBug("Bug", e.error || e.message));
+window.addEventListener("unhandledrejection", e => showBug("Bug", e.reason));
+
 function toast(msg, ms = 2400) {
   const t = $("#toast"); t.textContent = msg; t.hidden = false; t.style.animation = "none"; t.offsetHeight; t.style.animation = "";
   clearTimeout(toast._t); toast._t = setTimeout(() => t.hidden = true, ms);
@@ -133,26 +140,40 @@ const Rec = {
     } catch (e) { this.analyser = null; }
   },
   async start() {
+    if (this.state !== "idle") return;
     if (!navigator.mediaDevices?.getUserMedia) return toast("Micro indisponible : ouvre Pocket via son adresse https", 4000);
-    try { await this.getStream(); } catch (e) { return toast("Accès au micro refusé", 4000); }
-    this.mime = this.pickMime();
-    this.id = genId(); this.n = 0; this.marks = [];
-    this.t0 = performance.now(); this.pausedAcc = 0; this.state = "recording";
-    await E.createRecording(this.id, { title: $("#rec-title").value.trim(), template: currentTpl,
-      language: E.Settings.language, created: E.localIso(), source: "app" });
-    this.startSegment();
-    this.rotateTimer = setInterval(() => this.state === "recording" && this.rotate(), SEG_MS);
-    this.saveTimer = setInterval(() => this.savePartial(), SAVE_EVERY_MS);
-    this.keepAwake(); UI.recording(); UI.loop();
+    if (!window.MediaRecorder) return toast("Cet iPhone ne permet pas d'enregistrer depuis une app web (iOS 14.3 minimum).", 6000);
+    try { await this.getStream(); } catch (e) { return toast("Accès au micro refusé : Réglages → Safari → Micro → Autoriser", 6000); }
+    try {
+      this.mime = this.pickMime();
+      this.id = genId(); this.n = 0; this.marks = [];
+      this.t0 = performance.now(); this.pausedAcc = 0; this.state = "recording";
+      this.startSegment();                       // d'abord le micro : c'est ce qui compte
+      UI.recording(); UI.loop(); this.keepAwake();
+      this.rotateTimer = setInterval(() => this.state === "recording" && this.rotate(), SEG_MS);
+      this.saveTimer = setInterval(() => this.savePartial(), SAVE_EVERY_MS);
+      await E.createRecording(this.id, { title: $("#rec-title").value.trim(), template: currentTpl,
+        language: E.Settings.language, created: E.localIso(), source: "app" });
+    } catch (e) {
+      clearInterval(this.rotateTimer); clearInterval(this.saveTimer);
+      try { if (this.mr && this.mr.state !== "inactive") this.mr.stop(); } catch (_) {}
+      this.stream?.getTracks().forEach(t => t.stop());
+      this.state = "idle"; this.mr = null; UI.recording();
+      showBug("Démarrage impossible", e);
+    }
   },
   startSegment() {
-    const opts = { audioBitsPerSecond: 48000 }; if (this.mime) opts.mimeType = this.mime;
-    const mr = new MediaRecorder(this.stream, opts), n = this.n, chunks = [];
+    const tries = [{ audioBitsPerSecond: 48000, ...(this.mime ? { mimeType: this.mime } : {}) },
+      this.mime ? { mimeType: this.mime } : {}, {}];
+    let mr = null, lastErr = null;
+    for (const opts of tries) { try { mr = new MediaRecorder(this.stream, opts); break; } catch (e) { lastErr = e; } }
+    if (!mr) throw lastErr;
+    const n = this.n, chunks = [];
     mr._offset = Math.round(this.elapsed());
     mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
     mr._done = new Promise(res => mr.onstop = async () => { if (chunks.length) await this.saveSeg(n, chunks, false, mr._offset); res(); });
     mr.onerror = () => this.onInterrupted();
-    mr.start(1000);
+    try { mr.start(1000); } catch (e) { mr.start(); }
     this.mr = mr; this.chunks = chunks;
   },
   async saveSeg(n, chunks, partial, offset) {
@@ -310,14 +331,19 @@ const UI = {
     else orb.setState(os);
   },
   loop() {
-    cancelAnimationFrame(Rec.raf);
-    const tick = () => {
-      if (Rec.state === "idle") return;
+    clearInterval(UI._clock); cancelAnimationFrame(Rec.raf);
+    const tickClock = () => {
+      if (Rec.state === "idle") return clearInterval(UI._clock);
       const t = clock(Rec.elapsed() / 1000);
       $("#timer").textContent = t; $("#pocket-timer").textContent = t;
-      drawWave(); Rec.raf = requestAnimationFrame(tick);
     };
-    tick();
+    UI._clock = setInterval(tickClock, 250); tickClock();
+    const tickLevel = () => {
+      if (Rec.state === "idle") return;
+      try { drawWave(); } catch (e) {}
+      Rec.raf = requestAnimationFrame(tickLevel);
+    };
+    tickLevel();
   },
   async queue() {
     const items = await E.list(), waiting = items.filter(i => STATUS[i.status]?.[1] === "work").length;
@@ -650,7 +676,7 @@ $$(".dock button").forEach(b => b.onclick = () => go(b.dataset.view));
 
 function openSettings(first) {
   const S = E.Settings, lang = S.language;
-  const sheet = Sheet.open(`<div class="sheet-head"><img src="icon-192.png" alt=""><div><b>${first ? "Bienvenue dans Pocket" : "Réglages"}</b><small>Tout reste sur ton iPhone</small></div><button class="x" data-close data-i="x"></button></div>
+  const sheet = Sheet.open(`<div class="sheet-head"><img src="icon-192.png" alt=""><div><b>${first ? "Bienvenue dans Pocket" : "Réglages"}</b><small>Tout reste sur ton iPhone · version 3</small></div><button class="x" data-close data-i="x"></button></div>
     ${first ? `<p class="note" style="text-align:left;margin-top:14px">Pocket a besoin de deux clés : Groq pour transcrire (gratuit) et Claude pour les comptes rendus (payé à l'usage). Elles restent sur ce téléphone.</p>` : ""}
     <div class="label">Clé Groq · transcription</div>
     <label class="search"><span data-i="key" class="s"></span><input id="k-groq" type="password" placeholder="gsk_…" autocomplete="off" value="${esc(S.groqKey)}"></label>

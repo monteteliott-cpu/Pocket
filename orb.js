@@ -48,7 +48,7 @@ export class Orb {
     this.state = s; this.target = STATES[s];
   }
   /** niveau sonore 0..1 (micro) */
-  setLevel(v) { this.level = Math.max(0, Math.min(1, v || 0)); }
+  setLevel(v) { this.level = Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0; }
   start() { if (this.running) return; this.running = true; this.last = performance.now(); requestAnimationFrame(n => this.frame(n)); }
   stop() { this.running = false; }
 
@@ -62,7 +62,7 @@ export class Orb {
     this.flash = Math.max(0, this.flash - dt * 2.2);
     this.t += dt * this.cur.speed * (1 + this.lvl * 1.8);
     if (this.c.width !== Math.round(this.c.getBoundingClientRect().width * this.dpr)) this.resize();
-    this.draw();
+    try { this.draw(); } catch (e) { if (!this._warned) { this._warned = true; console.warn("orbe :", e); } }
     requestAnimationFrame(n => this.frame(n));
   }
 
@@ -99,7 +99,7 @@ export class Orb {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
     const R = Math.min(W, H) * 0.34 * cur.size * (1 + this.lvl * 0.10);
-    if (R < 0.5) return;
+    if (!(R >= 0.5) || W < 8 || H < 8) return;
     const glow = cur.glow + this.flash * 1.2 + this.lvl * 0.4;
     const sat = cur.sat;
     // palette nacrée, désaturée en pause

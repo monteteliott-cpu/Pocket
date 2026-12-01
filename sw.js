@@ -1,6 +1,6 @@
 /* Pocket — service worker : l'app s'ouvre et enregistre même sans réseau.
    Les appels à Groq et Claude passent toujours par le réseau. */
-const CACHE = "pocket-iphone-v2";
+const CACHE = "pocket-iphone-v3";
 const SHELL = ["./", "index.html", "style.css", "app.js", "engine.js", "orb.js", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png", "logo.svg"];
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(
